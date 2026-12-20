@@ -13,7 +13,7 @@ export default function PrivacyPolicy() {
           Política de Privacidade
         </h1>
         <p className="mb-8 text-sm text-[#716C76]">
-          Última atualização: {new Date().toLocaleDateString('pt-BR')}
+          Última atualização: 19/12/2026
         </p>
 
         <div className="space-y-8 text-sm leading-relaxed text-[#25232A]">
