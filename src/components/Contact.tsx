@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Asterisk, ArrowUpRight, Mail, Phone, MapPin, Send } from "lucide-react";
 import { FaGithub, FaLinkedinIn } from "react-icons/fa";
+import { ContactModal } from "@/components/contact-modal";
+import { config } from "@/lib/config";
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -17,24 +19,71 @@ export default function Contact() {
     const [sending, setSending] = useState(false);
       const [success, setSuccess] = useState(false);
       const [erro, setErro] = useState("");
-    
+      const [showModal, setShowModal] = useState(false);
+      const [modalType, setModalType] = useState<"success" | "error">("success");
+      const [modalMessage, setModalMessage] = useState("");
+      const [fieldErrors, setFieldErrors] = useState({
+        name: "",
+        whatsapp: "",
+        message: "",
+      });
+
+      const validateName = (name: string): boolean => {
+        return /^[a-zA-Z\sáàâãéèêíïóôõöúçñÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ'-]+$/.test(name);
+      };
+
+      const validatePhone = (phone: string): boolean => {
+        return /^[\d\s\(\)\+\-]+$/.test(phone);
+      };
+
+      const validateMessage = (message: string): boolean => {
+        return !/^\d/.test(message.trim());
+      };
+
       async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-    
+
         setSending(true);
         setSuccess(false);
         setErro("");
-    
+        setFieldErrors({ name: "", whatsapp: "", message: "" });
+
         const form = e.currentTarget;
         const formData = new FormData(form);
-    
+
+        const name = formData.get("name") as string;
+        const email = formData.get("email") as string;
+        const whatsapp = formData.get("whatsapp") as string;
+        const message = formData.get("message") as string;
+
+        // Validate name
+        if (!validateName(name)) {
+          setFieldErrors(prev => ({ ...prev, name: "Name should contain only letters" }));
+          setSending(false);
+          return;
+        }
+
+        // Validate phone
+        if (!validatePhone(whatsapp)) {
+          setFieldErrors(prev => ({ ...prev, whatsapp: "Phone should contain only numbers" }));
+          setSending(false);
+          return;
+        }
+
+        // Validate message
+        if (!validateMessage(message)) {
+          setFieldErrors(prev => ({ ...prev, message: "Message cannot start with numbers" }));
+          setSending(false);
+          return;
+        }
+
         const dados = {
-          name: formData.get("name"),
-          email: formData.get("email"),
-          whatsapp: formData.get("whatsapp"),
-          message: formData.get("message"),
+          name,
+          email,
+          whatsapp,
+          message,
         };
-    
+
         console.log("Enviando dados:", dados);
     
         try {
@@ -45,15 +94,25 @@ export default function Contact() {
             },
             body: JSON.stringify(dados),
           });
-    
+
           if (response.ok) {
             setSuccess(true);
             form.reset();
+            setModalType("success");
+            setModalMessage("Thank you for reaching out! I'll get back to you as soon as possible.");
+            setShowModal(true);
           } else {
-            setErro("Failed to send message. Please try again.");
+            const errorData = await response.json();
+            setErro(errorData.error || "Failed to send message. Please try again.");
+            setModalType("error");
+            setModalMessage(errorData.error || "Failed to send message. Please try again.");
+            setShowModal(true);
           }
         } catch (error) {
           setErro("An error occurred. Please try again.");
+          setModalType("error");
+          setModalMessage("An error occurred. Please try again or contact me directly via email.");
+          setShowModal(true);
         } finally {
           setSending(false);
         }
@@ -116,10 +175,10 @@ export default function Contact() {
                           EMAIL
                         </p>
                         <a
-                          href="mailto:souza.gab@hotmail.com"
+                          href={`mailto:${config.email}`}
                           className="mt-2 block text-sm font-medium hover:text-[#8875B2]"
                         >
-                          souza.gab@hotmail.com
+                          {config.email}
                         </a>
                       </div>
                     </div>
@@ -135,7 +194,7 @@ export default function Contact() {
                           PHONE / WHATSAPP
                         </p>
                         <a
-                          href="https://wa.me/5519997544434"
+                          href={`https://wa.me/${config.whatsapp}`}
                           target="_blank"
                           rel="noreferrer"
                           className="mt-2 block text-sm font-medium hover:text-[#8875B2]"
@@ -176,7 +235,7 @@ export default function Contact() {
                   <div className="flex gap-3">
 
                     <a
-                      href="https://github.com/GabrielaSouz"
+                      href={config.github}
                       target="_blank"
                       rel="noreferrer"
                       className="flex items-center gap-2 border border-[#BFB2D0] px-4 py-3 text-xs font-medium transition hover:bg-[#25232A] hover:text-white"
@@ -187,7 +246,7 @@ export default function Contact() {
                     </a>
 
                     <a
-                      href="https://www.linkedin.com/in/gabriela-de-souza-0a6847161/"
+                      href={config.linkedin}
                       target="_blank"
                       rel="noreferrer"
                       className="flex items-center gap-2 border border-[#BFB2D0] px-4 py-3 text-xs font-medium transition hover:bg-[#25232A] hover:text-white"
@@ -235,8 +294,13 @@ export default function Contact() {
                         name="name"
                         placeholder="John Smith"
                         required
-                        className="w-full border border-[#E5E0E9] bg-[#FAF9FB] px-4 py-4 text-xs outline-none transition placeholder:text-[#AAA4AF] focus:border-[#9884BD]"
+                        className={`w-full border bg-[#FAF9FB] px-4 py-4 text-xs outline-none transition placeholder:text-[#AAA4AF] focus:border-[#9884BD] ${
+                          fieldErrors.name ? "border-red-500" : "border-[#E5E0E9]"
+                        }`}
                       />
+                      {fieldErrors.name && (
+                        <p className="mt-1 text-[10px] text-red-500">{fieldErrors.name}</p>
+                      )}
                     </div>
 
                     <div>
@@ -262,7 +326,7 @@ export default function Contact() {
                   {/* SUBJECT */}
                   <div>
                     <label
-                      htmlFor="subject"
+                      htmlFor="whatsapp"
                       className="mb-2 block text-[10px] font-bold tracking-widest"
                     >
                       WhatsApp
@@ -274,8 +338,13 @@ export default function Contact() {
                       type="tel"
                       placeholder="(00) 00000-0000"
                       required
-                      className="w-full appearance-none border border-[#E5E0E9] bg-[#FAF9FB] px-4 py-4 text-xs text-[#716C76] outline-none focus:border-[#9884BD]"
+                      className={`w-full appearance-none border bg-[#FAF9FB] px-4 py-4 text-xs text-[#716C76] outline-none focus:border-[#9884BD] ${
+                        fieldErrors.whatsapp ? "border-red-500" : "border-[#E5E0E9]"
+                      }`}
                     />
+                    {fieldErrors.whatsapp && (
+                      <p className="mt-1 text-[10px] text-red-500">{fieldErrors.whatsapp}</p>
+                    )}
                   </div>
 
                   {/* MESSAGE */}
@@ -293,8 +362,13 @@ export default function Contact() {
                       rows={5}
                       placeholder="Tell me a little about your project or opportunity..."
                       required
-                      className="w-full resize-none border border-[#E5E0E9] bg-[#FAF9FB] px-4 py-4 text-xs leading-6 outline-none transition placeholder:text-[#AAA4AF] focus:border-[#9884BD]"
+                      className={`w-full resize-none border bg-[#FAF9FB] px-4 py-4 text-xs leading-6 outline-none transition placeholder:text-[#AAA4AF] focus:border-[#9884BD] ${
+                        fieldErrors.message ? "border-red-500" : "border-[#E5E0E9]"
+                      }`}
                     />
+                    {fieldErrors.message && (
+                      <p className="mt-1 text-[10px] text-red-500">{fieldErrors.message}</p>
+                    )}
                   </div>
 
                   {/* SUBMIT */}
@@ -308,20 +382,6 @@ export default function Contact() {
                       <Send size={15} />
                     )}
                   </button>
-                    {
-                      success && (
-                        <p className="text-center text-[10px] text-[#AAA4AF]">
-                          Message sent successfully!
-                        </p>
-                      )
-                    }
-                    { erro && (
-                       <p className="text-center text-[10px] text-red-600">
-                        {erro}
-                       </p>
-                    )
-
-                    }
                   <p className="text-center text-[10px] text-[#AAA4AF]">
                     I'll get back to you as soon as possible.
                   </p>
@@ -332,6 +392,13 @@ export default function Contact() {
             </div>
           </div>
         </div>
+
+        <ContactModal
+          isOpen={showModal}
+          type={modalType}
+          message={modalMessage}
+          onClose={() => setShowModal(false)}
+        />
       </section>
     )
 }
